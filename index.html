@@ -862,6 +862,7 @@ Anime Character,Zom 100,Akira Tendo`;
         let roomCode = null;
         let currentUser = null;
         let myPlayerIndex = -1;
+        let app = null;
         let db = null;
         let auth = null;
         let roomUnsubscribe = null;
@@ -869,17 +870,7 @@ Anime Character,Zom 100,Akira Tendo`;
         let activeRoomData = null;
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'headsup-game-default';
-        const firebaseConfig = {
-            apiKey: "AIzaSyAG0CuCK01Z2O1hj212OBcLB6gtimIo82g",
-            authDomain: "heads-up-but.firebaseapp.com",
-            databaseURL: "https://heads-up-but-default-rtdb.firebaseio.com",
-            projectId: "heads-up-but",
-            storageBucket: "heads-up-but.firebasestorage.app",
-            messagingSenderId: "792552718238",
-            appId: "1:792552718238:web:fd7133eb7fc0a9e725a08f"
-        };
 
-        
         // --- Timer state variables ---
         let localDisplayInterval = null;
         let hostMonitorInterval = null;
@@ -894,9 +885,13 @@ Anime Character,Zom 100,Akira Tendo`;
             parseCSV(DEFAULT_CSV);
             document.getElementById('csv-textarea').value = DEFAULT_CSV;
 
-            // Initialize Firebase
+            // 1. Fetch Firebase config from Vercel backend & Initialize Firebase
             try {
-                const app = initializeApp(firebaseConfig);
+                const response = await fetch('/api/config');
+                if (!response.ok) throw new Error('Failed to load Firebase config from /api/config');
+                const firebaseConfig = await response.json();
+
+                app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
 
@@ -910,22 +905,24 @@ Anime Character,Zom 100,Akira Tendo`;
                 console.warn("Firebase running in offline or demo fallback mode:", err);
             }
 
-            // Check URL for join code
+            // 2. Initialize App Check (only if Firebase app initialized)
+            if (app) {
+                try {
+                    const appCheck = initializeAppCheck(app, {
+                        provider: new ReCaptchaEnterpriseProvider('6LdQ98UtAAAAALw_AHyrch_O3b4L6JAfoIb50dgq'),
+                        isTokenAutoRefreshEnabled: true
+                    }); 
+                } catch (err) {
+                    console.warn("Firebase unable to initialize App Check", err);
+                }
+            }
+
+            // 3. Check URL for join code
             const urlParams = new URLSearchParams(window.location.search);
             const codeParam = urlParams.get('room');
             if (codeParam) {
                 switchLobbyTab('join');
                 document.getElementById('join-code').value = codeParam.toUpperCase();
-            }
-
-            //db security
-            try {
-                const appCheck = initializeAppCheck(app, {
-                    provider: new ReCaptchaEnterpriseProvider('6LdQ98UtAAAAALw_AHyrch_O3b4L6JAfoIb50dgq'),
-                    isTokenAutoRefreshEnabled: true
-                }); 
-            } catch (err) {
-                console.warn("Firebase unable to intiialize App Check", err);
             }
         });
 
